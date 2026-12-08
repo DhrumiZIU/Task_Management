@@ -1,446 +1,909 @@
 {% extends "base.html" %}
 {% block title %}7 PM Meeting — Team Planner{% endblock %}
-{% block topbar_title %}7 PM Meeting{% endblock %}
-{% block topbar_sub %}Tomorrow's plan · {{ tomorrow.strftime('%A, %B %d, %Y') }}{% endblock %}
+{% block topbar_title %}7 PM Daily Meeting{% endblock %}
+{% block topbar_sub %}{{ tomorrow.strftime('%A, %B %d, %Y') }} · AI-powered task extraction{% endblock %}
 {% block topbar_actions %}
   <a href="{{ url_for('discussion') }}" class="btn btn-secondary btn-sm">Notes</a>
-  <a href="{{ url_for('dashboard') }}" class="btn btn-secondary btn-sm">Home</a>
+  <a href="{{ url_for('dashboard') }}" class="btn btn-secondary btn-sm">← Dashboard</a>
 {% endblock %}
 
 {% block content %}
-<style>
-/* ── Meeting Page ── */
-.meeting-header {
-  display: flex; align-items: center; gap: 20px;
-  padding: 24px 28px;
-  background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 55%, #3b82f6 100%);
-  border-radius: 16px; color: #fff; margin-bottom: 24px;
-  box-shadow: 0 6px 24px rgba(37,99,235,.25);
-}
-.meeting-header-icon {
-  width: 56px; height: 56px; background: rgba(255,255,255,.18);
-  border-radius: 14px; display: flex; align-items: center; justify-content: center;
-  font-size: 26px; flex-shrink: 0;
-}
-.meeting-header-title { font-size: 20px; font-weight: 800; letter-spacing: -.3px; }
-.meeting-header-sub   { font-size: 13px; opacity: .8; margin-top: 4px; line-height: 1.4; }
-.meeting-header-date  {
-  margin-left: auto; text-align: right; flex-shrink: 0;
-  font-size: 12px; opacity: .75; line-height: 1.6;
-}
+{% set av_colors = ['#2563eb','#7c3aed','#059669','#d97706','#dc2626','#0891b2','#be185d','#64748b'] %}
 
-/* ── Upload Panel ── */
-.upload-panel {
-  background: var(--bg);
-  border: 1.5px solid var(--border);
-  border-radius: 14px;
-  margin-bottom: 24px;
-  overflow: hidden;
-}
-.upload-panel-top {
-  padding: 20px 24px;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg2);
-}
-.upload-panel-label {
-  font-size: 11px; font-weight: 800; color: var(--text3);
-  text-transform: uppercase; letter-spacing: .7px; margin-bottom: 2px;
-}
-.upload-panel-title {
-  font-size: 16px; font-weight: 800; color: var(--text1);
-}
-.upload-panel-body { padding: 20px 24px; }
-
-.upload-zone {
-  border: 2px dashed var(--border);
-  border-radius: 10px;
-  padding: 20px;
-  background: var(--bg2);
-  transition: border-color .2s, background .2s;
-  margin-bottom: 16px;
-}
-.upload-zone:hover { border-color: var(--primary); background: var(--primary-soft, #eff6ff); }
-.upload-zone-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.upload-zone input[type=file] {
-  flex: 1; min-width: 200px; font-size: 13px; color: var(--text1);
-  padding: 8px 10px; border: 1.5px solid var(--border); border-radius: 8px;
-  background: var(--bg); cursor: pointer;
-}
-.upload-zone input[type=file]:focus { outline: none; border-color: var(--primary); }
-
-.btn-process {
-  display: flex; align-items: center; gap: 8px;
-  padding: 10px 20px; font-size: 13px; font-weight: 700;
-  background: var(--primary, #2563eb); color: #fff;
-  border: none; border-radius: 9px; cursor: pointer; white-space: nowrap;
-  box-shadow: 0 3px 10px rgba(37,99,235,.30);
-  transition: background .15s, transform .1s;
-}
-.btn-process:hover  { background: #1d4ed8; transform: translateY(-1px); }
-.btn-process:active { transform: translateY(0); }
-.btn-process:disabled { opacity: .6; cursor: not-allowed; transform: none; }
-
-.format-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.format-chip {
-  font-size: 11px; font-weight: 600; padding: 3px 10px;
-  border-radius: 20px; border: 1px solid var(--border);
-  background: var(--bg); color: var(--text3);
-}
-.format-chip.audio { border-color: #bfdbfe; color: #1d4ed8; background: #eff6ff; }
-.format-chip.video { border-color: #bbf7d0; color: #15803d; background: #f0fdf4; }
-.format-chip.text  { border-color: #fed7aa; color: #c2410c; background: #fff7ed; }
-
-/* ── Last Upload Result ── */
-.result-card {
-  border-radius: 10px; overflow: hidden;
-  border: 1.5px solid var(--border);
-}
-.result-card-head {
-  display: flex; align-items: center; gap: 10px;
-  padding: 12px 16px; background: var(--bg2);
-  border-bottom: 1px solid var(--border);
-  flex-wrap: wrap;
-}
-.result-label { font-size: 11px; font-weight: 800; color: var(--text3); text-transform: uppercase; letter-spacing: .6px; flex: 1; }
-.result-filename { font-size: 12px; font-weight: 600; color: var(--text2); }
-.result-by      { font-size: 11px; color: var(--text3); }
-.status-badge {
-  font-size: 11px; font-weight: 700; padding: 3px 10px;
-  border-radius: 20px; letter-spacing: .3px; white-space: nowrap;
-}
-.status-badge.done       { background: #dcfce7; color: #15803d; }
-.status-badge.failed     { background: #fee2e2; color: #b91c1c; }
-.status-badge.processing { background: #fef9c3; color: #92400e; }
-
-.result-card-body { padding: 16px; }
-.result-summary { font-size: 14px; line-height: 1.65; color: var(--text1); }
-
-/* Error box — human-readable */
-.error-box {
-  background: #fff5f5; border: 1.5px solid #fecaca; border-radius: 10px; padding: 16px;
-}
-.error-box-title {
-  font-size: 13px; font-weight: 800; color: #b91c1c; margin-bottom: 6px;
-  display: flex; align-items: center; gap: 6px;
-}
-.error-box-what  { font-size: 13px; color: #991b1b; margin-bottom: 10px; line-height: 1.5; }
-.error-box-fix   {
-  font-size: 12px; color: #7f1d1d; padding: 10px 12px;
-  background: #fee2e2; border-radius: 7px; line-height: 1.6;
-}
-.error-box-fix strong { display: block; margin-bottom: 2px; }
-
-/* ── Member sections ── */
-.member-block {
-  background: var(--bg); border: 1.5px solid var(--border);
-  border-radius: 14px; margin-bottom: 14px; overflow: hidden;
-}
-.member-block-head {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 14px 20px; background: var(--bg2); border-bottom: 1px solid var(--border);
-}
-.member-block-name { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 800; color: var(--text1); }
-.m-av {
-  width: 34px; height: 34px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 13px; font-weight: 800; color: #fff; flex-shrink: 0;
-}
-.already-tasks-wrap { padding: 0 20px 2px; border-bottom: 1px solid var(--border); }
-.already-tasks-label { font-size: 11px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: .5px; padding: 10px 0 6px; display: block; }
-.add-tasks-wrap { padding: 16px 20px; }
-.add-tasks-label { font-size: 11px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 10px; }
-.task-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
-.task-num {
-  width: 22px; height: 22px; border-radius: 50%; background: var(--bg2);
-  border: 1.5px solid var(--border); font-size: 11px; font-weight: 700;
-  color: var(--text3); display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-}
-.task-row input[type=text] {
-  flex: 1; min-width: 200px; padding: 9px 13px;
-  border: 1.5px solid var(--border); border-radius: 8px;
-  font-size: 13px; color: var(--text1); background: var(--bg);
-}
-.task-row input[type=text]:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,.08); }
-.task-row select {
-  padding: 9px 12px; border: 1.5px solid var(--border); border-radius: 8px;
-  font-size: 13px; color: var(--text1); background: var(--bg); min-width: 105px;
-}
-
-.form-actions {
-  display: flex; gap: 12px; align-items: center; margin-top: 8px; flex-wrap: wrap;
-}
-.btn-save {
-  padding: 11px 26px; font-size: 14px; font-weight: 800;
-  background: linear-gradient(135deg, #059669, #047857);
-  color: #fff; border: none; border-radius: 10px; cursor: pointer;
-  box-shadow: 0 4px 14px rgba(5,150,105,.25); transition: transform .15s;
-}
-.btn-save:hover { transform: translateY(-1px); }
-
-.info-bar {
-  display: flex; align-items: flex-start; gap: 14px;
-  padding: 16px 20px; border-radius: 12px;
-  background: var(--bg2); border: 1.5px solid var(--border);
-  margin-bottom: 20px;
-}
-.info-bar-icon { font-size: 26px; flex-shrink: 0; }
-.info-bar-title { font-size: 15px; font-weight: 800; color: var(--text1); margin-bottom: 3px; }
-.info-bar-sub   { font-size: 13px; color: var(--text3); line-height: 1.5; }
-
-@media (max-width: 600px) {
-  .meeting-header { flex-wrap: wrap; }
-  .meeting-header-date { margin-left: 0; text-align: left; }
-  .upload-zone-row { flex-direction: column; align-items: stretch; }
-  .btn-process { justify-content: center; }
-}
-</style>
-
-{# ── Header ── #}
-<div class="meeting-header">
-  <div class="meeting-header-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></div>
-  <div>
-    <div class="meeting-header-title">7 PM Dail Updates
-    </div>
-    <div class="meeting-header-sub">Upload today's recording · Gemini AI understands Hindi, Gujarati &amp; English · Auto-assigns tomorrow's tasks</div>
-  </div>
-  <div class="meeting-header-date">
-    Tomorrow<br>
-    <strong>{{ tomorrow.strftime('%b %d, %Y') }}</strong>
-  </div>
-</div>
-
-{# ── Upload Panel (Manager only) ── #}
+{# ══════════ MANAGER VIEW ══════════ #}
 {% if is_manager %}
-<div class="upload-panel">
-  <div class="upload-panel-top">
-    <div class="upload-panel-label">AI Meeting Processor</div>
-    <div class="upload-panel-title">Upload Meeting Recording</div>
+
+<div style="max-width:1100px">
+
+{# ── Top row: 3 equal cards ── #}
+{% macro step_dot(n, color) %}<div style="width:18px;height:18px;border-radius:50%;background:{{ color }};color:#fff;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0">{{ n }}</div>{% endmacro %}
+
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px;align-items:stretch">
+
+{# ══ CARD 1 — Smart Listen ══ #}
+<div class="pcard" id="smart-listen-card" style="display:flex;flex-direction:column">
+
+  {# header #}
+  <div class="pcard-head" style="justify-content:space-between">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="width:36px;height:36px;background:linear-gradient(135deg,#7c3aed,#2563eb);border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+      </div>
+      <div>
+        <div style="font-size:13px;font-weight:700;color:var(--text)">Smart Listen</div>
+        <div style="font-size:11px;color:var(--text3)">Say wake word → auto-records</div>
+      </div>
+    </div>
+    <div id="sl-status-dot" style="width:9px;height:9px;border-radius:50%;background:var(--border2);flex-shrink:0;transition:background .3s;margin-top:2px"></div>
   </div>
-  <div class="upload-panel-body">
-    <form method="post" action="{{ url_for('upload_meeting') }}" enctype="multipart/form-data" id="upload-form">
-      <div class="upload-zone">
-        <div class="upload-zone-row">
-          <input type="file" name="recording" id="recording-file"
-                 accept=".mp3,.wav,.m4a,.mp4,.mov,.webm,.txt" required>
-          <button type="submit" class="btn-process" id="upload-btn">
-              <span id="upload-btn-text">Process &amp; Auto-Assign</span>
-          </button>
+
+  {# body #}
+  <div style="padding:16px 18px;display:flex;flex-direction:column;flex:1;gap:10px">
+
+    {# wake phrase control #}
+    <div>
+      <label style="font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.6px;display:block;margin-bottom:5px">Wake Phrase</label>
+      <div style="display:flex;gap:6px">
+        <input type="text" id="wake-word-input" value="hey planner" aria-label="Wake phrase"
+          style="flex:1;padding:8px 10px;border:1px solid var(--border);border-radius:7px;font-size:13px;font-family:inherit;color:var(--text);background:var(--surface2);outline:none">
+        <button onclick="cycleWakeWord()" class="btn btn-secondary btn-sm" title="Cycle presets" style="flex-shrink:0">↺</button>
+      </div>
+      <div style="font-size:11px;color:var(--text4);margin-top:4px">English · Hindi · Gujarati</div>
+    </div>
+
+    {# main action button #}
+    <button id="sl-toggle-btn" onclick="toggleSmartListen()"
+      style="width:100%;height:42px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:700;background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:inherit;transition:all .15s">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+      <span id="sl-btn-text">Enable Smart Listen</span>
+    </button>
+
+    {# live status (shown after enable) #}
+    <div id="sl-status-box" style="display:none;flex-direction:column;gap:8px">
+      <div id="sl-vis" style="display:flex;align-items:flex-end;justify-content:center;gap:3px;height:30px">
+        {% for i in range(14) %}<div class="sl-bar" style="width:4px;border-radius:2px;background:var(--primary);height:6px;transition:height .08s"></div>{% endfor %}
+      </div>
+      <div id="sl-state-label" style="text-align:center;font-size:12px;font-weight:600;color:var(--text3)">Listening…</div>
+      <div id="sl-transcript" style="background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:7px 10px;font-size:11px;color:var(--text3);line-height:1.5;max-height:52px;overflow-y:auto">(waiting for mic…)</div>
+      <div id="sl-countdown-wrap" style="display:none">
+        <div style="display:flex;justify-content:space-between;margin-bottom:3px">
+          <span style="font-size:11px;color:var(--text3)">Stopping in</span>
+          <span id="sl-countdown-sec" style="font-size:11px;font-weight:700;color:var(--warning)">4s</span>
         </div>
-        <div class="format-chips" style="margin-top:14px">
-          <span style="font-size:11px;color:var(--text3);font-weight:600;align-self:center">Audio:</span>
-          <span class="format-chip audio">MP3</span>
-          <span class="format-chip audio">WAV</span>
-          <span class="format-chip audio">M4A</span>
-          <span style="font-size:11px;color:var(--text3);font-weight:600;align-self:center;margin-left:4px">Video:</span>
-          <span class="format-chip video">MP4</span>
-          <span class="format-chip video">MOV</span>
-          <span class="format-chip video">WEBM</span>
-          <span style="font-size:11px;color:var(--text3);font-weight:600;align-self:center;margin-left:4px">Text:</span>
-          <span class="format-chip text">TXT</span>
+        <div style="height:4px;background:var(--border);border-radius:2px;overflow:hidden">
+          <div id="sl-countdown-bar" style="height:100%;background:var(--warning);border-radius:2px;width:100%;transition:width .1s linear"></div>
         </div>
+      </div>
+      <button id="sl-cancel-btn" onclick="cancelRecording()"
+        style="display:none;width:100%;padding:7px;border:1px solid var(--border);border-radius:7px;background:none;color:var(--text3);font-size:12px;font-weight:600;cursor:pointer;font-family:inherit">
+        Cancel Recording
+      </button>
+    </div>
+
+    <div id="sl-no-support" style="display:none;background:#fffbeb;border:1px solid #fde68a;border-radius:7px;padding:9px 12px;font-size:12px;color:#92400e">
+      <strong>Not supported.</strong> Use Chrome or Edge.
+    </div>
+
+    {# steps — pinned to bottom #}
+    <div id="sl-how" style="margin-top:auto;padding-top:12px;border-top:1px solid var(--border)">
+      {% for n,lbl in [('1','Say wake phrase'),('2','Speak the meeting'),('3','Silence auto-stops'),('4','Gemini assigns tasks')] %}
+      <div style="display:flex;align-items:center;gap:9px;margin-bottom:7px">
+        {{ step_dot(n,'linear-gradient(135deg,#7c3aed,#2563eb)') }}
+        <span style="font-size:11px;color:var(--text3)">{{ lbl }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>{# /Smart Listen #}
+
+{# ══ CARD 2 — Manual Recording ══ #}
+<div class="pcard" id="manual-record-card" style="display:flex;flex-direction:column">
+
+  {# header #}
+  <div class="pcard-head" style="justify-content:space-between">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="width:36px;height:36px;background:linear-gradient(135deg,#dc2626,#b45309);border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="12" r="6"/></svg>
+      </div>
+      <div>
+        <div style="font-size:13px;font-weight:700;color:var(--text)">Manual Recording</div>
+        <div style="font-size:11px;color:var(--text3)">Start &amp; stop when you're ready</div>
+      </div>
+    </div>
+    <div id="mr-status-dot" style="width:9px;height:9px;border-radius:50%;background:var(--border2);flex-shrink:0;transition:background .3s;margin-top:2px"></div>
+  </div>
+
+  {# body #}
+  <div style="padding:16px 18px;display:flex;flex-direction:column;flex:1;gap:10px">
+
+    {# silence slider #}
+    <div>
+      <label style="font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.6px;display:block;margin-bottom:5px">Auto-stop after silence</label>
+      <div style="display:flex;align-items:center;gap:10px">
+        <input type="range" id="silence-range" min="2" max="10" value="4" aria-label="Silence duration" style="flex:1;accent-color:#dc2626">
+        <span id="silence-val" style="font-size:12px;font-weight:700;color:var(--text2);min-width:28px;text-align:right">4s</span>
+      </div>
+      <div style="font-size:11px;color:var(--text4);margin-top:4px">Auto-uploads when silence detected</div>
+    </div>
+
+    {# start button #}
+    <button id="mr-start-btn" onclick="startManualRecord()"
+      style="width:100%;height:42px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:700;background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:inherit;transition:all .15s">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="8"/></svg>
+      Start Recording
+    </button>
+
+    {# stop button — only shown while recording #}
+    <button id="mr-stop-btn" onclick="stopManualRecord()"
+      style="display:none;width:100%;height:42px;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:700;background:linear-gradient(135deg,#dc2626,#b91c1c);color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:inherit">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+      Stop Recording
+    </button>
+
+    {# live recording status #}
+    <div id="mr-status-box" style="display:none;flex-direction:column;gap:8px">
+      <div style="display:flex;align-items:flex-end;justify-content:center;gap:3px;height:30px">
+        {% for i in range(14) %}<div class="mr-bar" style="width:4px;border-radius:2px;background:#dc2626;height:6px;transition:height .08s"></div>{% endfor %}
+      </div>
+      <div style="text-align:center;font-size:12px;font-weight:600;color:#dc2626">
+        <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#dc2626;margin-right:5px;vertical-align:middle;animation:pulse-dot .8s infinite alternate"></span>
+        Recording in progress
+      </div>
+      <div id="mr-countdown-wrap" style="display:none">
+        <div style="display:flex;justify-content:space-between;margin-bottom:3px">
+          <span style="font-size:11px;color:var(--text3)">Stopping in</span>
+          <span id="mr-countdown-sec" style="font-size:11px;font-weight:700;color:var(--warning)">4s</span>
+        </div>
+        <div style="height:4px;background:var(--border);border-radius:2px;overflow:hidden">
+          <div id="mr-countdown-bar" style="height:100%;background:var(--warning);border-radius:2px;width:100%;transition:width .1s linear"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="mr-no-support" style="display:none;background:#fffbeb;border:1px solid #fde68a;border-radius:7px;padding:9px 12px;font-size:12px;color:#92400e">
+      <strong>Not supported.</strong> Use Chrome or Edge.
+    </div>
+
+    {# steps — pinned to bottom #}
+    <div style="margin-top:auto;padding-top:12px;border-top:1px solid var(--border)">
+      {% for n,lbl in [('1','Click Start Recording'),('2','Speak the meeting'),('3','Click Stop when done'),('4','Gemini assigns tasks')] %}
+      <div style="display:flex;align-items:center;gap:9px;margin-bottom:7px">
+        {{ step_dot(n,'linear-gradient(135deg,#dc2626,#b45309)') }}
+        <span style="font-size:11px;color:var(--text3)">{{ lbl }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>{# /Manual Record #}
+
+{# ══ CARD 3 — Upload Recording ══ #}
+<div class="pcard" style="display:flex;flex-direction:column">
+
+  {# header #}
+  <div class="pcard-head" style="justify-content:space-between">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="width:36px;height:36px;background:var(--primary);border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0018 9h-1.26A8 8 0 103 16.3"/></svg>
+      </div>
+      <div>
+        <div style="font-size:13px;font-weight:700;color:var(--text)">Upload Recording</div>
+        <div style="font-size:11px;color:var(--text3)">Drop a saved file or transcript</div>
+      </div>
+    </div>
+  </div>
+
+  {# body #}
+  <div style="padding:16px 18px;display:flex;flex-direction:column;flex:1;gap:10px">
+    <form method="post" action="{{ url_for('upload_meeting') }}" enctype="multipart/form-data" id="upload-form" style="display:contents">
+
+      {# drop zone — grows to fill space #}
+      <div class="upload-drop" id="drop-zone" style="flex:1;min-height:90px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--text4)" stroke-width="1.5"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0018 9h-1.26A8 8 0 103 16.3"/></svg>
+        <div class="upload-drop-text" style="margin-top:6px">Drag &amp; drop your file here</div>
+        <div class="upload-drop-sub">or click to browse</div>
+        <input type="file" id="rec-file" name="recording" accept=".mp3,.wav,.m4a,.mp4,.mov,.webm,.txt" required aria-label="Select meeting recording" style="position:absolute;inset:0;opacity:0;cursor:pointer">
+      </div>
+
+      {# selected file name #}
+      <div id="file-chosen" style="display:none;align-items:center;gap:8px;padding:8px 10px;background:var(--primary-lt);border:1px solid #bfdbfe;border-radius:7px;font-size:12px;color:var(--primary);font-weight:600">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+        <span id="file-chosen-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+      </div>
+
+      {# format badges #}
+      <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center">
+        {% for f,cls in [('MP3','a'),('WAV','a'),('M4A','a'),('MP4','v'),('MOV','v'),('WEBM','a'),('TXT','t')] %}
+        <span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:10px;border:1px solid;
+          {% if cls=='a' %}background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe
+          {% elif cls=='v' %}background:#f0fdf4;color:#15803d;border-color:#bbf7d0
+          {% else %}background:#fff7ed;color:#c2410c;border-color:#fed7aa{% endif %}">{{ f }}</span>
+        {% endfor %}
+      </div>
+
+      {# main action button #}
+      <button type="button" id="upload-btn" onclick="startUpload()"
+        style="width:100%;height:42px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:700;background:var(--primary);color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:inherit;transition:background .15s">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0018 9h-1.26A8 8 0 103 16.3"/></svg>
+        <span id="upload-btn-text">Process &amp; Auto-Assign Tasks</span>
+      </button>
+
+      {# steps — pinned to bottom #}
+      <div style="margin-top:auto;padding-top:12px;border-top:1px solid var(--border)">
+        {% for n,lbl in [('1','Upload recording or transcript'),('2','Gemini transcribes all languages'),('3','Tasks extracted from discussion'),('4','Tasks auto-assigned for tomorrow')] %}
+        <div style="display:flex;align-items:center;gap:9px;margin-bottom:7px">
+          {{ step_dot(n,'var(--primary)') }}
+          <span style="font-size:11px;color:var(--text3)">{{ lbl }}</span>
+        </div>
+        {% endfor %}
       </div>
     </form>
+  </div>
+</div>{# /Upload #}
 
-    {% if latest_meeting %}
-    <div class="result-card">
-      <div class="result-card-head">
-        <span class="result-label">Last Upload</span>
-        <span class="result-filename">{{ latest_meeting.filename }}</span>
-        <span class="result-by">· {{ latest_meeting.uploaded_by }} · {{ latest_meeting.uploaded_at[:16] if latest_meeting.uploaded_at else '' }}</span>
-        <span class="status-badge {{ latest_meeting.status }}">
-          {% if latest_meeting.status == 'done' %}Done
-          {% elif latest_meeting.status == 'failed' %}Failed
-          {% else %}Processing{% endif %}
-        </span>
+</div>{# /top grid #}
+
+{# ── Last upload status (below both cards) ── #}
+{% if latest_meeting %}
+<div class="pcard" style="margin-bottom:16px">
+  <div class="pcard-head" style="justify-content:space-between">
+    <span style="font-size:12px;font-weight:700;color:var(--text)">Last Recording</span>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span style="font-size:11px;color:var(--text3)">{{ latest_meeting.uploaded_at[:16] if latest_meeting.uploaded_at else '' }}</span>
+      <span class="st-badge st-{{ latest_meeting.status }}">{{ latest_meeting.status|capitalize }}</span>
+    </div>
+  </div>
+  <div style="padding:12px 18px">
+    <div style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:4px">{{ latest_meeting.filename }}</div>
+    {% if latest_meeting.status == 'done' and latest_meeting.overall_summary %}
+      <p style="font-size:12px;color:var(--text2);line-height:1.65;margin:0">{{ latest_meeting.overall_summary }}</p>
+    {% elif latest_meeting.status == 'processing' %}
+      <p style="font-size:12px;color:var(--text3);font-style:italic;margin:0">Processing — refresh to check.</p>
+    {% elif latest_meeting.status == 'failed' %}
+      {% set err = latest_meeting.overall_summary or '' %}
+      <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:7px;padding:9px 12px;font-size:12px;color:#991b1b;line-height:1.6">
+        {% if 'GEMINI_API_KEY' in err or 'api_key' in err.lower() %}<strong>Missing API key</strong> — Add <code>GEMINI_API_KEY</code> to your .env file.
+        {% elif 'unavailable' in err.lower() or '503' in err %}<strong>Gemini overloaded</strong> — Wait 2–5 min and retry.
+        {% elif 'quota' in err.lower() or '429' in err %}<strong>Quota reached</strong> — Try a .txt transcript instead.
+        {% else %}{{ err[:200] }}{% endif %}
       </div>
-      <div class="result-card-body">
-        {% if latest_meeting.status == 'done' and latest_meeting.overall_summary %}
-          <div class="result-summary">{{ latest_meeting.overall_summary }}</div>
-        {% elif latest_meeting.status == 'processing' %}
-          <div style="color:var(--text3);font-size:13px">AI is processing your recording — this usually takes 30–60 seconds. Refresh to check.</div>
-        {% elif latest_meeting.status == 'failed' %}
-          {% set err = latest_meeting.overall_summary or '' %}
-          <div class="error-box">
-            <div class="error-box-title">Processing Failed</div>
-            {% if 'GEMINI_API_KEY' in err or 'api_key' in err.lower() %}
-              <div class="error-box-what">Your Gemini API key is missing or not configured.</div>
-              <div class="error-box-fix"><strong>How to fix:</strong> Add <code>GEMINI_API_KEY=your_key_here</code> to your <code>.env</code> file, then restart the app. Get a free key at <strong>aistudio.google.com</strong>.</div>
-            {% elif 'unavailable' in err.lower() or '503' in err or 'All Gemini models' in err %}
-              <div class="error-box-what">Google's Gemini API is temporarily overloaded. All models were tried and none responded.</div>
-              <div class="error-box-fix"><strong>What to do:</strong> This is Google's side, not yours. Wait 2–5 minutes and upload again. The free tier gets busy during peak hours.</div>
-            {% elif 'quota' in err.lower() or '429' in err %}
-              <div class="error-box-what">Your Gemini API free quota has been reached for today.</div>
-              <div class="error-box-fix"><strong>What to do:</strong> Wait until your quota resets (usually midnight IST), or upload a text transcript (.txt) instead — that uses fewer API credits.</div>
-            {% elif 'timed out' in err.lower() %}
-              <div class="error-box-what">The file took too long to process — Gemini's servers were slow.</div>
-              <div class="error-box-fix"><strong>What to do:</strong> Try a shorter recording (under 10 minutes), or upload a text transcript (.txt file) for faster processing.</div>
-            {% elif 'empty' in err.lower() %}
-              <div class="error-box-what">The uploaded file appears to be empty or contains no speech.</div>
-              <div class="error-box-fix"><strong>What to do:</strong> Make sure the audio file has clear speech. Try playing it first to verify it recorded correctly.</div>
-            {% elif 'JSON' in err or 'json' in err %}
-              <div class="error-box-what">Gemini processed the audio but returned an unexpected format.</div>
-              <div class="error-box-fix"><strong>What to do:</strong> Try uploading again — this usually resolves itself. If it keeps failing, try a text transcript (.txt) instead.</div>
-            {% else %}
-              <div class="error-box-what">{{ err[:300] }}</div>
-              <div class="error-box-fix"><strong>What to do:</strong> Try uploading again. If the problem persists, try a shorter audio clip or a text (.txt) transcript.</div>
-            {% endif %}
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+{# ── Auto-Assigned for Tomorrow ── #}
+{% set has_tomorrow = namespace(v=false) %}
+{% for m in members %}{% if grouped_next[m] %}{% set has_tomorrow.v = true %}{% endif %}{% endfor %}
+
+<div class="pcard">
+  <div class="pcard-head" style="justify-content:space-between">
+    <div style="display:flex;align-items:center;gap:8px">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      <span style="font-size:13px;font-weight:700;color:var(--text)">Auto-Assigned for Tomorrow</span>
+    </div>
+    <span style="font-size:12px;color:var(--text3)">{{ tomorrow.strftime('%a, %b %d') }}</span>
+  </div>
+  {% if has_tomorrow.v %}
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">
+    {% for m in members %}{% if grouped_next[m] %}
+    {% set av_col = av_colors[loop.index0 % av_colors|length] %}
+    <div style="padding:14px 18px;border-right:1px solid var(--border);border-bottom:1px solid var(--border)">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+        <div style="width:28px;height:28px;border-radius:50%;background:{{ av_col }};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;flex-shrink:0">{{ m[0]|upper }}</div>
+        <span style="font-size:13px;font-weight:700;color:var(--text)">{{ m }}</span>
+      </div>
+      {% for t in grouped_next[m] %}
+      <div style="display:flex;align-items:flex-start;gap:6px;margin-bottom:6px;padding-left:4px">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="{{ av_col }}" stroke-width="2.5" style="flex-shrink:0;margin-top:3px"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+        <span style="font-size:12px;color:var(--text2);line-height:1.5;flex:1">{{ t.task }}</span>
+        <span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:3px;flex-shrink:0;
+          {% if (t.priority or '')|lower == 'high' %}background:#fef2f2;color:#b91c1c
+          {% elif (t.priority or '')|lower == 'low' %}background:#f0fdf4;color:#15803d
+          {% else %}background:#fffbeb;color:#92400e{% endif %}">{{ t.priority or 'Med' }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}{% endfor %}
+  </div>
+  {% else %}
+  <div style="padding:48px 20px;text-align:center">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--border2)" stroke-width="1.5" style="margin:0 auto 12px;display:block"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+    <div style="font-size:13px;font-weight:600;color:var(--text3);margin-bottom:4px">No tasks assigned yet</div>
+    <div style="font-size:12px;color:var(--text4);line-height:1.6">Use Smart Listen or upload a recording above.<br>Gemini will extract and assign tasks automatically.</div>
+  </div>
+  {% endif %}
+</div>
+
+</div>{# /max-width #}
+
+{# ── Live Processing Progress Panel ── #}
+<div id="progress-panel" style="display:none;margin-bottom:16px">
+  <div class="pcard">
+    <div class="pcard-head" style="justify-content:space-between">
+      <div style="display:flex;align-items:center;gap:9px">
+        <div style="width:28px;height:28px;background:var(--primary-lt);border-radius:7px;display:flex;align-items:center;justify-content:center">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        </div>
+        <span style="font-size:13px;font-weight:700;color:var(--text)">Processing Recording</span>
+      </div>
+      <span id="prog-time" style="font-size:11px;color:var(--text3)"></span>
+    </div>
+    <div style="padding:16px 20px">
+      {# 5 step indicators #}
+      <div style="display:flex;align-items:flex-start;gap:0;margin-bottom:16px" id="prog-steps">
+        {% for sid,icon,label in [
+          ('received','M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z','Recording received'),
+          ('transcribe','M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3','Transcribing'),
+          ('understand','M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z','Understanding'),
+          ('summarise','M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z','Summarising'),
+          ('assign','M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2','Assigning tasks'),
+        ] %}
+        <div class="prog-step" id="step-{{ sid }}" style="flex:1;display:flex;flex-direction:column;align-items:center;position:relative">
+          {# connector line between steps #}
+          {% if not loop.last %}
+          <div style="position:absolute;top:16px;left:50%;width:100%;height:2px;background:var(--border);z-index:0" id="line-{{ sid }}"></div>
+          {% endif %}
+          <div class="prog-step-dot" style="width:32px;height:32px;border-radius:50%;background:var(--border);display:flex;align-items:center;justify-content:center;position:relative;z-index:1;transition:background .3s,box-shadow .3s">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--text4)" stroke-width="2"><path d="{{ icon }}"/></svg>
           </div>
-        {% endif %}
+          <div style="font-size:10px;font-weight:600;color:var(--text4);margin-top:5px;text-align:center;line-height:1.3">{{ label }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {# Current step detail #}
+      <div id="prog-detail" style="text-align:center;font-size:12px;color:var(--text3);min-height:18px"></div>
+      {# Progress bar #}
+      <div style="height:4px;background:var(--border);border-radius:2px;overflow:hidden;margin-top:10px">
+        <div id="prog-bar" style="height:100%;background:var(--primary);border-radius:2px;width:0%;transition:width .5s ease"></div>
       </div>
     </div>
-    {% endif %}
   </div>
 </div>
 
+{# ════════════════════════════════════════════════
+   SMART LISTEN + FILE UPLOAD JAVASCRIPT
+════════════════════════════════════════════════ #}
 <script>
-document.getElementById('upload-form').addEventListener('submit', function() {
-  var btn  = document.getElementById('upload-btn');
-  var txt  = document.getElementById('upload-btn-text');
-  txt.textContent  = 'Processing… please wait';
-  btn.disabled = true;
-});
+(function(){
+  var UPLOAD_URL = "{{ url_for('upload_meeting') }}";
+
+  /* ── Presets ── */
+  var PRESETS = ['hey planner','start meeting','meeting shuru','chalu karo','start recording','shuru karo'];
+  var presetIdx = 0;
+  window.cycleWakeWord = function(){
+    presetIdx = (presetIdx + 1) % PRESETS.length;
+    document.getElementById('wake-word-input').value = PRESETS[presetIdx];
+  };
+
+  /* ── Silence slider ── */
+  document.getElementById('silence-range').addEventListener('input', function(){
+    document.getElementById('silence-val').textContent = this.value + 's';
+  });
+
+  /* ── State machine ── */
+  var OFF=0, LISTENING=1, RECORDING=2, STOPPING=3;
+  var state = OFF;
+
+  /* ── Resources ── */
+  var recognition=null, mediaRecorder=null, micStream=null;
+  var audioCtx=null, analyser=null;
+  var audioChunks=[];
+  var fullTranscript='';
+  var silenceCheckId=null, countdownId=null, animId=null;
+
+  /* ── DOM ── */
+  var dot      = document.getElementById('sl-status-dot');
+  var statusBox= document.getElementById('sl-status-box');
+  var stateLabel=document.getElementById('sl-state-label');
+  var transcript=document.getElementById('sl-transcript');
+  var cdWrap   = document.getElementById('sl-countdown-wrap');
+  var cdBar    = document.getElementById('sl-countdown-bar');
+  var cdSec    = document.getElementById('sl-countdown-sec');
+  var cancelBtn= document.getElementById('sl-cancel-btn');
+  var btnText  = document.getElementById('sl-btn-text');
+  var toggleBtn= document.getElementById('sl-toggle-btn');
+  var bars     = Array.from(document.querySelectorAll('.sl-bar'));
+  var noSupport= document.getElementById('sl-no-support');
+  var howBox   = document.getElementById('sl-how');
+
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  // Manual record card DOM
+  var mrStartBtn  = document.getElementById('mr-start-btn');
+  var mrStopBtn   = document.getElementById('mr-stop-btn');
+  var mrStatusBox = document.getElementById('mr-status-box');
+  var mrDot       = document.getElementById('mr-status-dot');
+  var mrBars      = Array.from(document.querySelectorAll('.mr-bar'));
+  var mrCdWrap    = document.getElementById('mr-countdown-wrap');
+  var mrCdBar     = document.getElementById('mr-countdown-bar');
+  var mrCdSec     = document.getElementById('mr-countdown-sec');
+  var mrNoSupport = document.getElementById('mr-no-support');
+
+  var manualMode = false;  // true when recording was started manually
+
+  if(!navigator.mediaDevices || !window.MediaRecorder){
+    if(mrNoSupport) mrNoSupport.style.display='block';
+    if(mrStartBtn)  mrStartBtn.style.display='none';
+  }
+  if(!SR || !navigator.mediaDevices || !window.MediaRecorder){
+    noSupport.style.display='block';
+    toggleBtn.style.display='none';
+  }
+
+  /* ── Helpers ── */
+  function setDot(c){ dot.style.background=c; }
+  function setLabel(t,c){ stateLabel.textContent=t; setDot(c); }
+
+  /* ── Waveform ── */
+  function startVis(stream){
+    if(animId){ cancelAnimationFrame(animId); animId=null; }
+    audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 32;
+    audioCtx.createMediaStreamSource(stream).connect(analyser);
+    var d = new Uint8Array(analyser.frequencyBinCount);
+    var targetBars = manualMode ? mrBars : bars;
+    var barColor   = manualMode ? '#dc2626' : '#16a34a';
+    (function draw(){
+      animId = requestAnimationFrame(draw);
+      analyser.getByteFrequencyData(d);
+      targetBars.forEach(function(b,i){
+        var h = Math.max(4, d[i % d.length] / 4);
+        b.style.height = h + 'px';
+        b.style.background = barColor;
+      });
+    })();
+  }
+  function idleVis(){
+    if(animId){ cancelAnimationFrame(animId); animId=null; }
+    (function draw(){
+      if(state!==LISTENING){ return; }
+      animId = requestAnimationFrame(draw);
+      bars.forEach(function(b,i){
+        b.style.height = (4+Math.abs(Math.sin(Date.now()/500+i*0.6))*8)+'px';
+        b.style.background='#2563eb';
+      });
+    })();
+  }
+  function stopVis(){
+    if(animId){ cancelAnimationFrame(animId); animId=null; }
+    bars.forEach(function(b){ b.style.height='6px'; b.style.background='var(--primary)'; });
+    mrBars.forEach(function(b){ b.style.height='6px'; b.style.background='#dc2626'; });
+    if(audioCtx){ try{audioCtx.close();}catch(e){} audioCtx=null; analyser=null; }
+  }
+
+  /* ── Silence detection ── */
+  var SILENCE_THRESH = 8;
+  var silElapsed = 0;
+  function startSilence(){
+    var target = parseInt(document.getElementById('silence-range').value,10);
+    silElapsed = 0;
+    clearInterval(silenceCheckId);
+    silenceCheckId = setInterval(function(){
+      if(!analyser||state===STOPPING) return;
+      var d = new Uint8Array(analyser.frequencyBinCount);
+      analyser.getByteFrequencyData(d);
+      var avg = d.reduce(function(a,b){return a+b;},0)/d.length;
+      if(avg < SILENCE_THRESH){
+        silElapsed += 0.3;
+        if(silElapsed >= target){ clearInterval(silenceCheckId); startCountdown(target); }
+      } else {
+        silElapsed = 0;
+        if(state===STOPPING){ stopCountdown(); state=RECORDING; setLabel('Recording…','#16a34a'); startSilence(); }
+      }
+    },300);
+  }
+
+  function startCountdown(total){
+    state = STOPPING;
+    var activeCdWrap = manualMode ? mrCdWrap : cdWrap;
+    var activeCdBar  = manualMode ? mrCdBar  : cdBar;
+    var activeCdSec  = manualMode ? mrCdSec  : cdSec;
+    if(!manualMode) setLabel('Silence detected — stopping…','#d97706');
+    activeCdWrap.style.display='block';
+    var rem = total;
+    activeCdSec.textContent = Math.ceil(rem)+'s';
+    activeCdBar.style.width='100%';
+    clearInterval(countdownId);
+    countdownId = setInterval(function(){
+      rem -= 0.1;
+      var pct = Math.max(0,(rem/total)*100);
+      activeCdBar.style.width = pct+'%';
+      activeCdSec.textContent = Math.ceil(rem)+'s';
+      if(rem<=0){ clearInterval(countdownId); finishRecording(); }
+    },100);
+  }
+  function stopCountdown(){
+    clearInterval(countdownId);
+    cdWrap.style.display='none';
+    if(mrCdWrap) mrCdWrap.style.display='none';
+  }
+
+  /* ── MediaRecorder ── */
+  function startMic(){
+    navigator.mediaDevices.getUserMedia({audio:true,video:false}).then(function(stream){
+      micStream = stream;
+      startVis(stream);
+      startSilence();
+
+      var mime = ['audio/webm;codecs=opus','audio/webm','audio/ogg'].find(function(m){
+        return MediaRecorder.isTypeSupported(m);
+      }) || '';
+      mediaRecorder = new MediaRecorder(stream, mime ? {mimeType:mime} : {});
+      audioChunks = [];
+      mediaRecorder.ondataavailable = function(e){ if(e.data&&e.data.size>0) audioChunks.push(e.data); };
+      mediaRecorder.start(500);
+
+      state = RECORDING;
+      if(manualMode){
+        mrStatusBox.style.display='block';
+        mrStartBtn.style.display='none';
+        mrStopBtn.style.display='flex';
+        mrDot.style.background='#dc2626';
+      } else {
+        setLabel('Recording… speak your meeting','#16a34a');
+        cancelBtn.style.display='block';
+        transcript.style.display='block';
+      }
+
+    }).catch(function(){
+      setLabel('Mic access denied — check browser settings.','#dc2626');
+      stopSmartListen();
+    });
+  }
+
+  /* ── Fuzzy wake word: match if all words of wake phrase appear in transcript ── */
+  function _fuzzyWake(transcript, wakePhrase){
+    var words = wakePhrase.split(/\s+/).filter(Boolean);
+    return words.length > 1 && words.every(function(w){ return transcript.includes(w); });
+  }
+
+  /* ── SpeechRecognition (wake word + live transcript) ── */
+  function startRecog(){
+    recognition = new SR();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 3;
+    recognition.lang = '';  // auto-detect; works with English/Hindi/Gujarati mix
+
+    recognition.onresult = function(e){
+      var ww = document.getElementById('wake-word-input').value.toLowerCase().trim();
+      for(var i=e.resultIndex;i<e.results.length;i++){
+        var t = e.results[i][0].transcript;
+        var tLow = t.toLowerCase();
+        // Show interim transcript while LISTENING so user can see what's heard
+        if(state===LISTENING){
+          stateLabel.textContent = 'Heard: ' + t.trim().slice(-60);
+          // Check both interim and final results for wake word
+          if(tLow.includes(ww) || _fuzzyWake(tLow, ww)){
+            console.log('[SmartListen] wake word matched:', t);
+            onWake();
+          }
+        }
+        if(e.results[i].isFinal){
+          fullTranscript += t+' ';
+        }
+      }
+      if(state===RECORDING||state===STOPPING){
+        transcript.textContent = fullTranscript;
+        transcript.scrollTop = transcript.scrollHeight;
+      }
+    };
+    recognition.onerror = function(e){
+      console.warn('[SmartListen] error:', e.error);
+      if(e.error==='not-allowed'){ noSupport.textContent='Mic denied. Allow in browser settings.'; noSupport.style.display='block'; stopSmartListen(); }
+      else if(e.error==='network'){ console.warn('[SmartListen] network error — speech API may be blocked'); }
+    };
+    recognition.onend = function(){
+      if(state!==OFF){ try{recognition.start();}catch(e){} }
+    };
+    recognition.start();
+  }
+
+  function onWake(){
+    if(state !== LISTENING) return;  // guard against double-trigger
+    manualMode = false;
+    setLabel('Wake phrase heard — starting recording…','#7c3aed');
+    fullTranscript = '';
+    transcript.textContent = '';
+    startMic();
+  }
+
+  /* ── Finish: stop → upload via fetch ── */
+  function finishRecording(){
+    clearInterval(silenceCheckId);
+    stopCountdown();
+    if(micStream) micStream.getTracks().forEach(function(t){t.stop();});
+    stopVis();
+    if(recognition && !manualMode){ try{recognition.stop();}catch(e){} recognition=null; }
+    state = OFF;
+    cancelBtn.style.display='none';
+    // Reset manual record card
+    if(mrStatusBox){ mrStatusBox.style.display='none'; }
+    if(mrStartBtn) { mrStartBtn.style.display=''; }
+    if(mrStopBtn)  { mrStopBtn.style.display='none'; }
+    if(mrDot)      { mrDot.style.background='var(--border2)'; }
+
+    if(!mediaRecorder || mediaRecorder.state==='inactive'){
+      uploadChunks();
+      return;
+    }
+    mediaRecorder.onstop = uploadChunks;
+    mediaRecorder.stop();
+  }
+
+  function uploadChunks(){
+    if(!audioChunks.length){
+      setLabel('No audio captured — try again.','#dc2626');
+      resetBtn();
+      return;
+    }
+    var mime = mediaRecorder ? (mediaRecorder.mimeType||'audio/webm') : 'audio/webm';
+    var ext  = mime.includes('ogg') ? 'ogg' : 'webm';
+    var blob = new Blob(audioChunks,{type:mime});
+    blob.name = 'meeting-'+Date.now()+'.'+ext;
+
+    setLabel('Uploading…','#2563eb');
+    howBox.style.display='none';
+
+    // Hand off to the shared upload+SSE function
+    if(typeof window.startUpload === 'function'){
+      window.startUpload(blob);
+    }
+  }
+
+  window.cancelRecording = function(){
+    clearInterval(silenceCheckId);
+    stopCountdown();
+    if(mediaRecorder&&mediaRecorder.state!=='inactive') try{mediaRecorder.stop();}catch(e){}
+    if(micStream) micStream.getTracks().forEach(function(t){t.stop();});
+    stopVis();
+    audioChunks=[];
+    fullTranscript='';
+    state=LISTENING;
+    cancelBtn.style.display='none';
+    transcript.textContent='';
+    setLabel('Listening for wake phrase…','#2563eb');
+    idleVis();
+  };
+
+  /* ── Manual Record ── */
+  window.startManualRecord = function(){
+    if(state !== OFF){ return; }
+    manualMode = true;
+    // Stop Smart Listen if it's somehow on
+    if(recognition){ try{recognition.stop();}catch(e){} recognition=null; }
+    startMic();
+  };
+
+  window.stopManualRecord = function(){
+    manualMode = false;
+    finishRecording();
+  };
+
+  /* ── Toggle Smart Listen ── */
+  window.toggleSmartListen = function(){
+    state===OFF ? enableSL() : stopSmartListen();
+  };
+
+  function enableSL(){
+    state=LISTENING;
+    statusBox.style.display='block';
+    transcript.style.display='block';
+    transcript.textContent='(waiting for mic…)';
+    cancelBtn.style.display='none';
+    cdWrap.style.display='none';
+    fullTranscript='';
+
+    toggleBtn.style.background='linear-gradient(135deg,#dc2626,#b91c1c)';
+    btnText.textContent='Stop Listening';
+    setLabel('Listening for wake phrase…','#2563eb');
+    idleVis();
+    startRecog();
+  }
+
+  function stopSmartListen(){
+    clearInterval(silenceCheckId);
+    stopCountdown();
+    if(animId) cancelAnimationFrame(animId); animId=null;
+    if(mediaRecorder&&mediaRecorder.state!=='inactive') try{mediaRecorder.stop();}catch(e){}
+    if(micStream) micStream.getTracks().forEach(function(t){t.stop();});
+    stopVis();
+    if(recognition){ try{recognition.stop();recognition.abort();}catch(e){} recognition=null; }
+    state=OFF;
+    statusBox.style.display='none';
+    howBox.style.display='';
+    resetBtn();
+    setDot('var(--border2)');
+  }
+
+  function resetBtn(){
+    toggleBtn.style.background='linear-gradient(135deg,#7c3aed,#2563eb)';
+    btnText.textContent='Enable Smart Listen';
+  }
+
+  /* ── Manual file upload drag/drop ── */
+  document.getElementById('rec-file').addEventListener('change',function(){
+    var fc=document.getElementById('file-chosen'), fn=document.getElementById('file-chosen-name');
+    if(this.files[0]){ fc.style.display='flex'; fn.textContent=this.files[0].name; }
+    else { fc.style.display='none'; }
+  });
+  var dz=document.getElementById('drop-zone');
+  dz.addEventListener('dragover',function(e){e.preventDefault();dz.classList.add('drag-over');});
+  dz.addEventListener('dragleave',function(){dz.classList.remove('drag-over');});
+  dz.addEventListener('drop',function(e){
+    e.preventDefault();dz.classList.remove('drag-over');
+    var f=e.dataTransfer.files[0];
+    if(f){
+      document.getElementById('rec-file').files=e.dataTransfer.files;
+      document.getElementById('file-chosen').style.display='flex';
+      document.getElementById('file-chosen-name').textContent=f.name;
+    }
+  });
+
+  /* ── Progress UI helpers ── */
+  var STEP_ORDER = ['received','transcribe','understand','summarise','assign'];
+  var STEP_PCT   = {received:10, transcribe:30, understand:55, summarise:75, assign:95, done:100};
+
+  function showProgress(){ document.getElementById('progress-panel').style.display='block'; }
+
+  function activateStep(sid, isError){
+    var dot = document.querySelector('#step-'+sid+' .prog-step-dot');
+    if(!dot) return;
+    if(isError){
+      dot.style.background='var(--danger)'; dot.style.boxShadow='0 0 0 4px var(--danger-lt)';
+      dot.innerHTML='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+    } else {
+      dot.style.background='var(--primary)'; dot.style.boxShadow='0 0 0 4px var(--primary-lt)';
+      dot.innerHTML='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>';
+    }
+    // fill connector line of previous step green
+    var idx = STEP_ORDER.indexOf(sid);
+    if(idx > 0){
+      var prev = STEP_ORDER[idx-1];
+      var line = document.getElementById('line-'+prev);
+      if(line) line.style.background='var(--primary)';
+    }
+  }
+
+  function pulseStep(sid){
+    var dot = document.querySelector('#step-'+sid+' .prog-step-dot');
+    if(!dot) return;
+    dot.style.background='var(--primary)';
+    dot.style.boxShadow='0 0 0 5px rgba(37,99,235,.2)';
+    dot.innerHTML='<div style="width:8px;height:8px;border-radius:50%;background:#fff;animation:pulse-dot .8s infinite alternate"></div>';
+  }
+
+  function setProgBar(pct){ document.getElementById('prog-bar').style.width=pct+'%'; }
+  function setProgDetail(txt){ document.getElementById('prog-detail').textContent=txt; }
+
+  function listenSSE(meetingId){
+    showProgress();
+    var startTime = Date.now();
+    var timer = setInterval(function(){
+      var secs = Math.floor((Date.now()-startTime)/1000);
+      document.getElementById('prog-time').textContent = secs+'s elapsed';
+    },1000);
+
+    pulseStep('received');
+
+    var es = new EventSource('/meeting/progress/'+meetingId);
+    es.onmessage = function(e){
+      var ev = JSON.parse(e.data);
+      if(ev.error){
+        activateStep(ev.step, true);
+        setProgDetail('Error: '+ev.label);
+        clearInterval(timer);
+        es.close();
+        document.getElementById('upload-btn').disabled=false;
+        document.getElementById('upload-btn-text').textContent='Retry';
+        return;
+      }
+      activateStep(ev.step, false);
+      setProgDetail(ev.detail || ev.label);
+      setProgBar(STEP_PCT[ev.step] || 0);
+      if(ev.step !== 'done') pulseStep(ev.step);
+      if(ev.done){
+        setProgBar(100);
+        clearInterval(timer);
+        es.close();
+        setTimeout(function(){ window.location.reload(); }, 1500);
+      }
+    };
+    es.onerror = function(){
+      es.close(); clearInterval(timer);
+      setProgDetail('Connection lost. Refresh to check results.');
+    };
+  }
+
+  /* ── startUpload: used by both file upload button and Smart Listen ── */
+  window.startUpload = function(blobOverride){
+    var fileInput = document.getElementById('rec-file');
+    var file = blobOverride || (fileInput.files && fileInput.files[0]);
+    if(!file){
+      alert('Please select or record a file first.');
+      return;
+    }
+    document.getElementById('upload-btn').disabled=true;
+    document.getElementById('upload-btn-text').textContent='Uploading…';
+
+    var fd = new FormData();
+    fd.append('recording', file, file.name || ('recording-'+Date.now()+'.webm'));
+    fd.append('csrf_token', document.querySelector('meta[name="csrf-token"]').content);
+
+    fetch("{{ url_for('upload_meeting') }}", {method:'POST', body:fd})
+      .then(function(r){ return r.json(); })
+      .then(function(data){
+        if(data.error){ alert('Upload error: '+data.error); document.getElementById('upload-btn').disabled=false; return; }
+        listenSSE(data.meeting_id);
+      })
+      .catch(function(){ alert('Network error. Please try again.'); document.getElementById('upload-btn').disabled=false; });
+  };
+
+})();
+
+/* ── Pulse animation ── */
+(function(){
+  var s=document.createElement('style');
+  s.textContent='@keyframes pulse-dot{from{opacity:1}to{opacity:.3}}';
+  document.head.appendChild(s);
+})();
 </script>
-{% endif %}
 
-{# ── Summary banner for members ── #}
-{% if not is_manager and latest_meeting and latest_meeting.status == 'done' and latest_meeting.overall_summary %}
-<div class="info-bar" style="background:var(--primary-soft,#eff6ff);border-color:var(--primary,#2563eb)">
-  <div class="info-bar-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2"/></svg></div>
-  <div>
-    <div class="info-bar-title" style="color:var(--primary,#2563eb)">Latest Meeting Summary</div>
-    <div class="info-bar-sub" style="color:var(--text1)">{{ latest_meeting.overall_summary }}</div>
-  </div>
-</div>
-{% endif %}
-
-{# ── Section header ── #}
-<div style="font-size:11px;font-weight:800;color:var(--text3);text-transform:uppercase;letter-spacing:.7px;margin:4px 0 16px;display:flex;align-items:center;gap:8px">
-  {% if is_manager %}Plan Tomorrow's Tasks{% else %}Add Your Tasks for Tomorrow{% endif %}
-  <span style="flex:1;height:1px;background:var(--border);display:block"></span>
-</div>
-
-{# ── Task entry form ── #}
-{% if is_manager %}
-<form method="post">
-  {% for member in members %}
-  {% set av_colors = ['#2563eb','#7c3aed','#059669','#d97706','#dc2626','#0891b2','#be185d','#64748b'] %}
-  <div class="member-block">
-    <div class="member-block-head">
-      <div class="member-block-name">
-        <div class="m-av" style="background:{{ av_colors[loop.index0 % av_colors|length] }}">{{ member[0] }}</div>
-        {{ member }}
-      </div>
-      {% if grouped_next[member] %}
-      <span class="count-pill">{{ grouped_next[member]|length }} already planned</span>
-      {% else %}
-      <span style="font-size:11px;color:var(--text4)">No tasks yet</span>
-      {% endif %}
-    </div>
-
-    {% if grouped_next[member] %}
-    <div class="already-tasks-wrap">
-      <span class="already-tasks-label">Already planned for tomorrow</span>
-      <table class="task-table" style="margin-bottom:14px">
-        <thead><tr><th>Task</th><th>Priority</th><th>Est.</th></tr></thead>
-        <tbody>
-          {% for t in grouped_next[member] %}
-          <tr>
-            <td style="font-weight:500">{{ t.task }}</td>
-            <td><span class="badge priority-{{ (t.priority or 'medium')|lower }}">{{ t.priority }}</span></td>
-            <td style="font-size:12px;color:var(--text3)">{{ t.est_hours ~ 'h' if t.est_hours else '—' }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% endif %}
-
-    <div class="add-tasks-wrap">
-      <div class="add-tasks-label">Add new tasks for {{ member }}</div>
-      {% for i in range(3) %}
-      <div class="task-row">
-        <div class="task-num">{{ i + 1 }}</div>
-        <input type="text" name="tasks_{{ member }}"
-               placeholder="Task {{ i+1 }} description (leave blank to skip)">
-        <select name="priorities_{{ member }}">
-          {% for p in priorities %}<option>{{ p }}</option>{% endfor %}
-        </select>
-      </div>
-      {% endfor %}
-    </div>
-  </div>
-  {% endfor %}
-
-  <div class="form-actions">
-    <button type="submit" class="btn-save">Save All Tasks for Tomorrow</button>
-    <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Cancel</a>
-  </div>
-</form>
-
+{# ══════════ MEMBER VIEW ══════════ #}
 {% else %}
-{# ── Member view ── #}
-<div class="info-bar">
-  <div class="info-bar-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></div>
-  <div>
-    <div class="info-bar-title">Plan your tomorrow · {{ tomorrow.strftime('%A, %B %d') }}</div>
-    <div class="info-bar-sub">
-      Add your tasks for tomorrow, then share updates in
-      <a href="{{ url_for('discussion') }}" style="color:var(--primary);font-weight:600">Discussion</a>.
-    </div>
-  </div>
-</div>
+<div style="max-width:640px;display:flex;flex-direction:column;gap:14px">
 
-{% set my_tasks = grouped_next[team_name] if team_name in grouped_next else [] %}
-<form method="post">
-  <div class="member-block">
-    <div class="member-block-head">
-      <div class="member-block-name">
-        <div class="m-av" style="background:var(--primary,#2563eb)">{{ (team_name or 'M')[0] }}</div>
-        {{ team_name }}
+  {% if latest_meeting and latest_meeting.status == 'done' and latest_meeting.overall_summary %}
+  <div class="pcard">
+    <div class="pcard-head">
+      <div style="width:28px;height:28px;background:var(--primary-lt);border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2"/></svg>
       </div>
-      {% if my_tasks %}
-      <span class="count-pill">{{ my_tasks|length }} already planned</span>
-      {% endif %}
+      <span style="font-size:13px;font-weight:700;color:var(--text)">Today's Meeting Summary</span>
     </div>
+    <div style="padding:14px 18px;font-size:13px;color:var(--text2);line-height:1.65">{{ latest_meeting.overall_summary }}</div>
+  </div>
+  {% endif %}
 
+  {% set my_tasks = grouped_next[team_name] if team_name in grouped_next else [] %}
+  <div class="pcard">
+    <div class="pcard-head" style="justify-content:space-between">
+      <div style="display:flex;align-items:center;gap:9px">
+        <div style="width:28px;height:28px;background:#f0fdf4;border-radius:7px;display:flex;align-items:center;justify-content:center">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        </div>
+        <span style="font-size:13px;font-weight:700;color:var(--text)">Your Tasks for Tomorrow</span>
+      </div>
+      <span style="font-size:12px;color:var(--text3);font-weight:600">{{ tomorrow.strftime('%a, %b %d') }}</span>
+    </div>
     {% if my_tasks %}
-    <div class="already-tasks-wrap">
-      <span class="already-tasks-label">Already planned for tomorrow</span>
-      <table class="task-table" style="margin-bottom:14px">
-        <thead><tr><th>Task</th><th>Priority</th><th>Est.</th><th>Done looks like</th></tr></thead>
-        <tbody>
-          {% for t in my_tasks %}
-          <tr>
-            <td style="font-weight:500">{{ t.task }}</td>
-            <td><span class="badge priority-{{ (t.priority or 'medium')|lower }}">{{ t.priority }}</span></td>
-            <td style="font-size:12px;color:var(--text3)">{{ t.est_hours ~ 'h' if t.est_hours else '—' }}</td>
-            <td style="font-size:12px;color:var(--text3);font-style:italic">{{ t.done_looks_like or '—' }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% endif %}
-
-    <div class="add-tasks-wrap">
-      <div class="add-tasks-label">Add new tasks for tomorrow</div>
-      {% for i in range(3) %}
-      <div class="task-row">
-        <div class="task-num">{{ i + 1 }}</div>
-        <input type="text" name="tasks_{{ team_name }}"
-               placeholder="Task {{ i+1 }} description (leave blank to skip)">
-        <select name="priorities_{{ team_name }}">
-          {% for p in priorities %}<option>{{ p }}</option>{% endfor %}
-        </select>
+    <div>
+      {% for t in my_tasks %}
+      <div style="display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--border){% if loop.last %};border-bottom:none{% endif %}">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.5" style="flex-shrink:0"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+        <span style="flex:1;font-size:13px;color:var(--text2);font-weight:500">{{ t.task }}</span>
+        {% if t.est_hours %}<span style="font-size:11px;color:var(--text3)">{{ t.est_hours }}h</span>{% endif %}
+        <span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:3px;
+          {% if (t.priority or '')|lower == 'high' %}background:#fef2f2;color:#b91c1c
+          {% elif (t.priority or '')|lower == 'low' %}background:#f0fdf4;color:#15803d
+          {% else %}background:#fffbeb;color:#92400e{% endif %}">{{ t.priority or 'Med' }}</span>
       </div>
       {% endfor %}
     </div>
+    {% else %}
+    <div style="padding:32px 20px;text-align:center;color:var(--text4);font-size:12px">
+      No tasks assigned for tomorrow yet — the manager will upload today's meeting recording.
+    </div>
+    {% endif %}
   </div>
 
-  <div class="form-actions">
-    <button type="submit" class="btn-save">Save My Tasks for Tomorrow</button>
-    <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Cancel</a>
-  </div>
-</form>
+</div>
 {% endif %}
+
+<style>
+@media (max-width:860px){
+  div[style*="grid-template-columns:1fr 1fr"]{display:flex!important;flex-direction:column!important}
+}
+</style>
 {% endblock %}

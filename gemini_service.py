@@ -11,40 +11,43 @@ _MODELS = [
 ]
 
 _PROMPT_TEMPLATE = """
-You are analyzing a team standup meeting recording/transcript.
-The meeting may be in English, Hindi, Gujarati, or a mixture of these languages.
-Understand all languages and respond in English only.
+You are a strict work-task extractor for a team standup meeting.
+The meeting may be in English, Hindi, Gujarati, or any mixture — understand all, respond ONLY in English.
 
-Team members are: {members}
+Team members: {members}
 
-From this meeting, extract:
-1. An overall meeting summary (2-4 sentences covering what was discussed)
-2. For each team member who was mentioned or spoke:
-   - What work they completed today
-   - What issues/blockers they faced
-   - What work is pending
-   - Their next-day task (what they should do tomorrow)
+Your ONLY job is to extract REAL WORK TASKS assigned or discussed for tomorrow.
 
-Rules:
-- Speakers may introduce themselves OR the manager may assign tasks directly
-- If a task is mentioned with no clear owner, assign it to "unassigned"
-- Match names to this exact list: {members}
-- If a member is not mentioned at all, skip them
-- Priority should be "High", "Medium", or "Low" based on urgency
+STRICT RULES — read carefully:
+1. ONLY extract tasks that are clearly work, project, or business related.
+   Examples of valid tasks: "complete the login module", "fix the payment bug", "send report to client", "update the database schema".
+2. COMPLETELY IGNORE and do NOT include:
+   - Greetings, farewells, thank-yous ("good morning", "see you tomorrow", "thanks")
+   - Jokes, laughter, casual conversation, small talk
+   - Personal topics unrelated to work
+   - Filler phrases ("okay", "hmm", "yes", "understood", "sure")
+   - Prayers, blessings, religious phrases
+   - Attendance-taking or roll call
+3. next_task MUST be a specific, actionable work task (a verb + object: "Build X", "Fix Y", "Review Z").
+   If no real work task can be identified for a member, set next_task to "" (empty string).
+4. Do NOT invent or assume tasks — only extract what was explicitly stated.
+5. Priority: "High" (urgent/blocking), "Medium" (normal), "Low" (nice to have).
+6. Match member names exactly from this list: {members}
+7. If a member is not mentioned in a work context, omit them from the output.
 
-Return ONLY valid JSON in this exact format:
+Return ONLY valid JSON, no extra text:
 {{
-  "overall_summary": "...",
+  "overall_summary": "2-3 sentence factual summary of work discussed (no greetings or small talk)",
   "members": {{
-    "Member Name": {{
-      "work_done": "...",
-      "issues": "...",
-      "pending": "...",
-      "next_task": "...",
-      "priority": "Medium"
+    "Exact Member Name": {{
+      "work_done": "What they completed today (work only, empty string if none)",
+      "issues": "Blockers or problems raised (work only, empty string if none)",
+      "pending": "Work carried over (empty string if none)",
+      "next_task": "Single specific actionable work task for tomorrow (empty string if none identified)",
+      "priority": "High|Medium|Low"
     }}
   }},
-  "unassigned_tasks": ["task1", "task2"]
+  "unassigned_tasks": ["only real work tasks with no clear owner"]
 }}
 """
 

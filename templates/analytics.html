@@ -11,12 +11,9 @@
 {% block topbar_actions %}
   {% if is_manager %}
   <div class="view-tabs">
-    <a href="{{ url_for('analytics', view='today') }}"
-       class="view-tab {% if current_view=='today' %}active{% endif %}">Today</a>
-    <a href="{{ url_for('analytics', view='tomorrow') }}"
-       class="view-tab {% if current_view=='tomorrow' %}active{% endif %}">Tomorrow</a>
-    <a href="{{ url_for('analytics', view='all') }}"
-       class="view-tab {% if current_view=='all' %}active{% endif %}">All Dates</a>
+    <a href="{{ url_for('analytics', view='today') }}"    class="view-tab {% if current_view=='today'    %}active{% endif %}">Today</a>
+    <a href="{{ url_for('analytics', view='tomorrow') }}" class="view-tab {% if current_view=='tomorrow' %}active{% endif %}">Tomorrow</a>
+    <a href="{{ url_for('analytics', view='all') }}"      class="view-tab {% if current_view=='all'      %}active{% endif %}">All Dates</a>
   </div>
   {% endif %}
   <a href="{{ url_for('dashboard') }}" class="btn btn-secondary btn-sm">Home</a>
@@ -24,228 +21,370 @@
 
 {% block content %}
 <style>
-.analytics-section-title {
-  font-size: 11px; font-weight: 800; color: var(--text3);
-  text-transform: uppercase; letter-spacing: .7px;
-  margin: 28px 0 14px; display: flex; align-items: center; gap: 8px;
-}
-.analytics-section-title::after {
-  content: ''; flex: 1; height: 1px; background: var(--border);
-}
-.chart-card {
-  background: var(--bg);
-  border: 1.5px solid var(--border);
-  border-radius: 14px;
-  padding: 22px 22px 18px;
-  box-shadow: 0 1px 4px rgba(0,0,0,.04);
-}
-.chart-title { font-size: 15px; font-weight: 800; color: var(--text1); margin-bottom: 2px; }
-.chart-sub   { font-size: 12px; color: var(--text3); margin-bottom: 16px; }
-.chart-wrap  { position: relative; height: 220px; }
-.chart-wrap-tall { height: 280px; }
-.analytics-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-.chart-card-wide { grid-column: 1 / -1; }
-@media (max-width: 640px) {
-  .analytics-grid { grid-template-columns: 1fr; }
-  .chart-card-wide { grid-column: 1; }
+/* ── Analytics layout: no-scroll grid ── */
+.an-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
-/* Leaderboard */
-.leaderboard { display: flex; flex-direction: column; gap: 10px; }
-.lb-row {
-  display: flex; align-items: center; gap: 12px;
-  padding: 12px 16px; border-radius: 10px;
-  border: 1.5px solid var(--border); background: var(--bg2);
-  transition: box-shadow .15s;
-}
-.lb-row:hover { box-shadow: 0 2px 10px rgba(0,0,0,.08); }
-.lb-rank {
-  width: 28px; height: 28px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 12px; font-weight: 800; flex-shrink: 0;
-}
-.lb-rank.r1 { background: #fef3c7; color: #d97706; }
-.lb-rank.r2 { background: #f1f5f9; color: #64748b; }
-.lb-rank.r3 { background: #fef2f2; color: #ef4444; }
-.lb-rank.rn { background: var(--bg); color: var(--text3); border: 1px solid var(--border); }
-.lb-name { font-size: 14px; font-weight: 700; color: var(--text1); min-width: 100px; }
-.lb-bar-wrap { flex: 1; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
-.lb-bar { height: 100%; border-radius: 4px; transition: width .6s ease; }
-.lb-pct { font-size: 13px; font-weight: 800; color: var(--text1); min-width: 42px; text-align: right; }
-.lb-counts { font-size: 11px; color: var(--text3); min-width: 80px; text-align: right; }
-
-/* Stat strip enhancements */
-.stat-grid-5 {
+/* KPI row */
+.an-kpi-row {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 14px;
-  margin-bottom: 24px;
+  gap: 10px;
 }
-@media (max-width: 900px) { .stat-grid-5 { grid-template-columns: repeat(3,1fr); } }
-@media (max-width: 540px) { .stat-grid-5 { grid-template-columns: 1fr 1fr; } }
+.an-kpi {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex; align-items: center; gap: 12px;
+  box-shadow: var(--shadow);
+  position: relative; overflow: hidden;
+}
+.an-kpi::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0;
+  height: 3px; border-radius: 10px 10px 0 0;
+}
+.an-kpi-blue::before   { background: var(--primary); }
+.an-kpi-green::before  { background: var(--success); }
+.an-kpi-orange::before { background: var(--warning); }
+.an-kpi-red::before    { background: var(--danger); }
+.an-kpi-slate::before  { background: #94a3b8; }
+.an-kpi-icon {
+  width: 36px; height: 36px; border-radius: 9px;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.an-kpi-blue   .an-kpi-icon { background: #eff6ff; color: var(--primary); }
+.an-kpi-green  .an-kpi-icon { background: #f0fdf4; color: var(--success); }
+.an-kpi-orange .an-kpi-icon { background: #fffbeb; color: var(--warning); }
+.an-kpi-red    .an-kpi-icon { background: #fef2f2; color: var(--danger);  }
+.an-kpi-slate  .an-kpi-icon { background: #f1f5f9; color: #64748b; }
+.an-kpi-val   { font-size: 26px; font-weight: 800; color: var(--text); line-height: 1; font-variant-numeric: tabular-nums; }
+.an-kpi-label { font-size: 11px; color: var(--text3); margin-top: 3px; font-weight: 500; }
+.an-kpi-sub   { font-size: 11px; font-weight: 700; margin-top: 2px; }
+.an-kpi-blue   .an-kpi-sub { color: var(--primary); }
+.an-kpi-green  .an-kpi-sub { color: var(--success); }
+.an-kpi-orange .an-kpi-sub { color: var(--warning); }
+.an-kpi-red    .an-kpi-sub { color: var(--danger);  }
+.an-kpi-slate  .an-kpi-sub { color: #64748b; }
+
+/* Chart grid */
+.an-charts {
+  display: grid;
+  gap: 12px;
+}
+/* Manager: 3 cols top row, full-width bottom */
+.an-charts-mgr {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto auto;
+}
+/* User: 2 cols */
+.an-charts-usr {
+  grid-template-columns: 1fr 1fr;
+}
+
+.an-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px 18px 14px;
+  box-shadow: var(--shadow);
+  display: flex; flex-direction: column;
+}
+.an-card-wide { grid-column: 1 / -1; }
+.an-card-title { font-size: 13px; font-weight: 700; color: var(--text); }
+.an-card-sub   { font-size: 11px; color: var(--text3); margin-top: 2px; margin-bottom: 10px; }
+.an-chart-wrap { position: relative; flex: 1; min-height: 160px; }
+.an-chart-wrap-sm { min-height: 140px; }
+
+/* Leaderboard inside a card */
+.an-lb { display: flex; flex-direction: column; gap: 7px; overflow: hidden; }
+.an-lb-row {
+  display: flex; align-items: center; gap: 10px;
+}
+.an-lb-rank {
+  width: 22px; height: 22px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 800; flex-shrink: 0;
+}
+.an-lb-rank.r1 { background: #fef3c7; color: #d97706; }
+.an-lb-rank.r2 { background: #f1f5f9; color: #64748b; }
+.an-lb-rank.r3 { background: #fef2f2; color: #ef4444; }
+.an-lb-rank.rn { background: var(--surface2); color: var(--text3); border: 1px solid var(--border); }
+.an-lb-name  { font-size: 12px; font-weight: 700; color: var(--text); min-width: 70px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.an-lb-bar-wrap { flex: 1; height: 7px; background: var(--border); border-radius: 4px; overflow: hidden; }
+.an-lb-bar   { height: 100%; border-radius: 4px; transition: width .6s ease; }
+.an-lb-pct   { font-size: 12px; font-weight: 800; color: var(--text); min-width: 36px; text-align: right; }
+
+/* Progress ring for user view */
+.an-ring-wrap {
+  display: flex; align-items: center; justify-content: center;
+  flex-direction: column; gap: 8px; flex: 1;
+}
+.an-ring-label { font-size: 13px; font-weight: 600; color: var(--text2); }
+
+/* Insight pill row */
+.an-insights {
+  display: flex; gap: 10px; flex-wrap: wrap;
+}
+.an-insight {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 14px;
+  font-size: 12px; font-weight: 500; color: var(--text2); flex: 1; min-width: 160px;
+}
+.an-insight-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.an-insight strong { color: var(--text); font-weight: 800; }
+
+@media (max-width: 1100px) {
+  .an-kpi-row { grid-template-columns: repeat(3, 1fr); }
+  .an-charts-mgr { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 700px) {
+  .an-kpi-row { grid-template-columns: repeat(2, 1fr); }
+  .an-charts-mgr, .an-charts-usr { grid-template-columns: 1fr; }
+}
 </style>
 
-{# ── Stat Strip (5 cards) ── #}
-<div class="stat-grid-5">
-  <div class="stat-card c-blue">
-    <div class="stat-top">Total Tasks</div><div class="stat-val">{{ total_tasks }}</div><div class="stat-sub">All time</div>
+{# ── Shared data ── #}
+{% set total_safe = total_tasks if total_tasks > 0 else 1 %}
+
+<div class="an-page">
+
+{# ══════════════════════════════════════════
+   KPI STRIP — same for both roles
+   ══════════════════════════════════════════ #}
+<div class="an-kpi-row">
+  <div class="an-kpi an-kpi-blue">
+    <div class="an-kpi-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>
+    <div><div class="an-kpi-val">{{ total_tasks }}</div><div class="an-kpi-label">Total Tasks</div></div>
   </div>
-  <div class="stat-card c-green">
-    <div class="stat-top">Completed</div><div class="stat-val">{{ done_count }}</div><div class="stat-sub">{{ done_pct }}% done</div>
+  <div class="an-kpi an-kpi-green">
+    <div class="an-kpi-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg></div>
+    <div><div class="an-kpi-val">{{ done_count }}</div><div class="an-kpi-label">Completed</div><div class="an-kpi-sub">{{ done_pct }}% done</div></div>
   </div>
-  <div class="stat-card c-orange">
-    <div class="stat-top">In Progress</div><div class="stat-val">{{ inprog_count }}</div><div class="stat-sub">Currently active</div>
+  <div class="an-kpi an-kpi-orange">
+    <div class="an-kpi-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+    <div><div class="an-kpi-val">{{ inprog_count }}</div><div class="an-kpi-label">In Progress</div></div>
   </div>
-  <div class="stat-card c-red">
-    <div class="stat-top">Blocked</div><div class="stat-val">{{ blocked_count }}</div><div class="stat-sub">Need attention</div>
+  <div class="an-kpi an-kpi-red">
+    <div class="an-kpi-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div>
+    <div><div class="an-kpi-val">{{ blocked_count }}</div><div class="an-kpi-label">Blocked</div>{% if blocked_count > 0 %}<div class="an-kpi-sub">Need attention</div>{% endif %}</div>
   </div>
-  <div class="stat-card c-slate">
-    <div class="stat-top">Not Started</div><div class="stat-val">{{ not_started }}</div><div class="stat-sub">Pending kick-off</div>
+  <div class="an-kpi an-kpi-slate">
+    <div class="an-kpi-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.22" y1="4.22" x2="19.78" y2="19.78"/></svg></div>
+    <div><div class="an-kpi-val">{{ not_started }}</div><div class="an-kpi-label">Not Started</div></div>
   </div>
 </div>
 
-{# ── Overall progress bar ── #}
-{% if total_tasks > 0 %}
-<div class="progress-wrap" style="margin-bottom:24px">
-  <div class="prog-label">Overall Completion</div>
-  <div class="prog-track"><div class="prog-fill" style="width:{{ done_pct }}%"></div></div>
-  <div class="prog-pct">{{ done_count }}/{{ total_tasks }} tasks done ({{ done_pct }}%)</div>
+{% if is_manager %}
+{# ══════════════════════════════════════════
+   MANAGER VIEW
+   ══════════════════════════════════════════ #}
+<div class="an-charts an-charts-mgr">
+
+  {# 1 — Status donut #}
+  <div class="an-card">
+    <div class="an-card-title">Task Status</div>
+    <div class="an-card-sub">At a glance breakdown</div>
+    <div class="an-chart-wrap an-chart-wrap-sm"><canvas id="statusChart"></canvas></div>
+  </div>
+
+  {# 2 — Priority donut #}
+  <div class="an-card">
+    <div class="an-card-title">Priority Mix</div>
+    <div class="an-card-sub">High / Medium / Low split</div>
+    <div class="an-chart-wrap an-chart-wrap-sm"><canvas id="priorityChart"></canvas></div>
+  </div>
+
+  {# 4 — Member stacked bar (full width) #}
+  <div class="an-card an-card-wide">
+    <div class="an-card-title">Member Task Breakdown</div>
+    <div class="an-card-sub">Done · In Progress · Blocked · Not Started per person</div>
+    <div class="an-chart-wrap" style="min-height:170px"><canvas id="memberChart"></canvas></div>
+  </div>
+
+</div>
+
+{% else %}
+{# ══════════════════════════════════════════
+   USER VIEW
+   ══════════════════════════════════════════ #}
+<div class="an-charts an-charts-usr">
+
+  {# 1 — Personal progress ring + bar #}
+  <div class="an-card">
+    <div class="an-card-title">My Progress</div>
+    <div class="an-card-sub">Today's completion rate</div>
+    <div class="an-ring-wrap">
+      <canvas id="progressRing" width="140" height="140"></canvas>
+      <div class="an-ring-label" id="ringLabel"></div>
+    </div>
+  </div>
+
+  {# 2 — Status donut #}
+  <div class="an-card">
+    <div class="an-card-title">My Task Status</div>
+    <div class="an-card-sub">Distribution of your tasks</div>
+    <div class="an-chart-wrap"><canvas id="statusChart"></canvas></div>
+  </div>
+
+  {# 3 — Priority bar (full width) #}
+  <div class="an-card an-card-wide">
+    <div class="an-card-title">Priority Breakdown</div>
+    <div class="an-card-sub">Your tasks by priority level</div>
+    <div class="an-chart-wrap" style="min-height:120px"><canvas id="priorityChart"></canvas></div>
+  </div>
+
 </div>
 {% endif %}
 
-{# ── Leaderboard — rendered server-side from Python dicts ── #}
-<div class="analytics-section-title">Member Leaderboard</div>
-<div class="leaderboard">
-  {% for m in members_data %}
-  {% set total = md[m].total %}
-  {% set done  = md[m].done %}
-  {% set pct   = ((done / total * 100)|int) if total > 0 else 0 %}
-  <div class="lb-row">
-    <div class="lb-rank {% if loop.index==1 %}r1{% elif loop.index==2 %}r2{% elif loop.index==3 %}r3{% else %}rn{% endif %}">
-      {{ loop.index }}
-    </div>
-    <div class="lb-name">{{ m }}</div>
-    <div class="lb-bar-wrap">
-      <div class="lb-bar" style="width:{{ pct }}%;background:{% if pct>=80 %}#16a34a{% elif pct>=50 %}#2563eb{% elif pct>=25 %}#f59e0b{% else %}#dc2626{% endif %}"></div>
-    </div>
-    <div class="lb-pct">{{ pct }}%</div>
-    <div class="lb-counts">{{ done }}/{{ total }} done</div>
-  </div>
-  {% endfor %}
+{# ── Insight pills ── #}
+<div class="an-insights">
+  {% if blocked_count > 0 %}
+  <div class="an-insight"><div class="an-insight-dot" style="background:#dc2626"></div><strong>{{ blocked_count }}</strong>&nbsp;task{{ 's are' if blocked_count != 1 else ' is' }} blocked — needs immediate attention</div>
+  {% endif %}
+  {% if done_pct >= 80 %}
+  <div class="an-insight"><div class="an-insight-dot" style="background:#16a34a"></div>Great progress — <strong>{{ done_pct }}%</strong> tasks completed today</div>
+  {% elif done_pct >= 50 %}
+  <div class="an-insight"><div class="an-insight-dot" style="background:#2563eb"></div>Past halfway — <strong>{{ done_pct }}%</strong> done, keep going</div>
+  {% elif total_tasks > 0 %}
+  <div class="an-insight"><div class="an-insight-dot" style="background:#f59e0b"></div><strong>{{ total_tasks - done_count }}</strong> tasks still open today</div>
+  {% endif %}
+  {% if inprog_count > 0 %}
+  <div class="an-insight"><div class="an-insight-dot" style="background:#2563eb"></div><strong>{{ inprog_count }}</strong> task{{ 's' if inprog_count != 1 }} currently in progress</div>
+  {% endif %}
 </div>
 
-{# ── Charts ── #}
-<div class="analytics-section-title">Charts</div>
-<div class="analytics-grid">
-  <div class="chart-card">
-    <div class="chart-title">Task Status</div>
-    <div class="chart-sub">Distribution across all statuses</div>
-    <div class="chart-wrap"><canvas id="statusChart"></canvas></div>
-  </div>
-
-  <div class="chart-card">
-    <div class="chart-title">Priority Breakdown</div>
-    <div class="chart-sub">Tasks by priority level</div>
-    <div class="chart-wrap"><canvas id="priorityChart"></canvas></div>
-  </div>
-
-  <div class="chart-card chart-card-wide">
-    <div class="chart-title">Tasks per Member</div>
-    <div class="chart-sub">Total assigned vs completed per person</div>
-    <div class="chart-wrap chart-wrap-tall"><canvas id="memberStackChart"></canvas></div>
-  </div>
-
-  <div class="chart-card chart-card-wide">
-    <div class="chart-title">Member Status Breakdown</div>
-    <div class="chart-sub">Done · In Progress · Blocked · Not Started per member</div>
-    <div class="chart-wrap chart-wrap-tall"><canvas id="memberStatusChart"></canvas></div>
-  </div>
-</div>
+</div>{# /an-page #}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"
         integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw=="
         crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
-const SL = {{ status_labels|safe }};
-const SD = {{ status_data|safe }};
-const PL = {{ priority_labels|safe }};
-const PD = {{ priority_data|safe }};
-const ML = {{ member_labels|safe }};
-const MT = {{ member_total|safe }};
-const MD = {{ member_done|safe }};
-const MI = {{ member_inprog|safe }};
-const MB = {{ member_blocked|safe }};
-const MNS = MT.map((t,i) => t - MD[i] - MI[i] - MB[i]);
+const SL  = {{ status_labels|safe }};
+const SD  = {{ status_data|safe }};
+const PL  = {{ priority_labels|safe }};
+const PD  = {{ priority_data|safe }};
+const ML  = {{ member_labels|safe }};
+const MT  = {{ member_total|safe }};
+const MDd = {{ member_done|safe }};
+const MI  = {{ member_inprog|safe }};
+const MB  = {{ member_blocked|safe }};
+const MNS = MT.map((t,i) => t - MDd[i] - MI[i] - MB[i]);
+const IS_MGR = {{ 'true' if is_manager else 'false' }};
+const DONE_PCT = {{ done_pct }};
+const TOTAL = {{ total_tasks }};
+const DONE  = {{ done_count }};
 
 Chart.defaults.font.family = "Inter, -apple-system, sans-serif";
-Chart.defaults.color = '#667085';
+Chart.defaults.color = '#64748b';
 
-const donutOpts = (labels, data, colors) => ({
-  type: 'doughnut',
-  data: { labels, datasets: [{ data, backgroundColor: colors, borderWidth: 3, borderColor: '#fff', hoverOffset: 6 }] },
-  options: {
-    cutout: '68%',
-    plugins: {
-      legend: { position: 'bottom', labels: { padding: 16, font: { size: 12, weight: '600' }, usePointStyle: true, pointStyleWidth: 10 } },
-      tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed} tasks` } }
+const COLORS = {
+  done:  '#16a34a',
+  prog:  '#2563eb',
+  blk:   '#dc2626',
+  ns:    '#94a3b8',
+  hi:    '#dc2626',
+  med:   '#f59e0b',
+  low:   '#16a34a',
+};
+
+/* ── Donut helper ── */
+function donut(id, labels, data, colors) {
+  new Chart(document.getElementById(id), {
+    type: 'doughnut',
+    data: { labels, datasets: [{ data, backgroundColor: colors, borderWidth: 3, borderColor: '#fff', hoverOffset: 5 }] },
+    options: {
+      cutout: '70%',
+      plugins: {
+        legend: { position: 'bottom', labels: { padding: 14, font: { size: 11, weight: '600' }, usePointStyle: true, pointStyleWidth: 9 } },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed}` } }
+      }
     }
-  }
-});
+  });
+}
 
-new Chart(document.getElementById('statusChart'),
-  donutOpts(SL, SD, ['#16a34a','#2563eb','#94a3b8','#dc2626']));
-new Chart(document.getElementById('priorityChart'),
-  donutOpts(PL, PD, ['#dc2626','#f59e0b','#16a34a']));
+if (IS_MGR) {
 
-new Chart(document.getElementById('memberStackChart'), {
-  type: 'bar',
-  data: {
-    labels: ML,
-    datasets: [
-      { label: 'Done',        data: MD,  backgroundColor: '#16a34a', borderRadius: 4, stack: 's' },
-      { label: 'In Progress', data: MI,  backgroundColor: '#2563eb', borderRadius: 0, stack: 's' },
-      { label: 'Blocked',     data: MB,  backgroundColor: '#dc2626', borderRadius: 0, stack: 's' },
-      { label: 'Not Started', data: MNS, backgroundColor: '#e2e8f0', borderRadius: 0, stack: 's' }
-    ]
-  },
-  options: {
-    indexAxis: 'y',
-    plugins: {
-      legend: { position: 'bottom', labels: { font: { size: 12, weight: '600' }, usePointStyle: true, padding: 16 } },
-      tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.x}` } }
+  /* Status donut */
+  donut('statusChart', SL, SD, [COLORS.done, COLORS.prog, COLORS.ns, COLORS.blk]);
+
+  /* Priority donut */
+  donut('priorityChart', PL, PD, [COLORS.hi, COLORS.med, COLORS.low]);
+
+  /* Member stacked bar */
+  new Chart(document.getElementById('memberChart'), {
+    type: 'bar',
+    data: {
+      labels: ML,
+      datasets: [
+        { label: 'Done',        data: MDd, backgroundColor: COLORS.done, borderRadius: { topLeft:4,topRight:4,bottomLeft:0,bottomRight:0 }, stack: 's' },
+        { label: 'In Progress', data: MI,  backgroundColor: COLORS.prog, borderRadius: 0, stack: 's' },
+        { label: 'Blocked',     data: MB,  backgroundColor: COLORS.blk,  borderRadius: 0, stack: 's' },
+        { label: 'Not Started', data: MNS, backgroundColor: COLORS.ns,   borderRadius: 0, stack: 's' },
+      ]
     },
-    scales: {
-      x: { stacked: true, grid: { color: '#f1f5f9' }, ticks: { stepSize: 1 } },
-      y: { stacked: true, grid: { display: false }, ticks: { font: { size: 13, weight: '700' } } }
+    options: {
+      indexAxis: 'y',
+      plugins: {
+        legend: { position: 'bottom', labels: { font: { size: 11, weight: '600' }, usePointStyle: true, padding: 14 } },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.x}` } }
+      },
+      scales: {
+        x: { stacked: true, grid: { color: '#f1f5f9' }, ticks: { stepSize: 1, font: { size: 11 } } },
+        y: { stacked: true, grid: { display: false }, ticks: { font: { size: 12, weight: '700' } } }
+      }
     }
-  }
-});
+  });
 
-new Chart(document.getElementById('memberStatusChart'), {
-  type: 'bar',
-  data: {
-    labels: ML,
-    datasets: [
-      { label: 'Done',        data: MD,  backgroundColor: '#16a34a', borderRadius: 6, borderWidth: 0 },
-      { label: 'In Progress', data: MI,  backgroundColor: '#2563eb', borderRadius: 6, borderWidth: 0 },
-      { label: 'Blocked',     data: MB,  backgroundColor: '#dc2626', borderRadius: 6, borderWidth: 0 },
-      { label: 'Not Started', data: MNS, backgroundColor: '#94a3b8', borderRadius: 6, borderWidth: 0 }
-    ]
-  },
-  options: {
-    plugins: {
-      legend: { position: 'bottom', labels: { font: { size: 12, weight: '600' }, usePointStyle: true, padding: 16 } },
-      tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y}` } }
-    },
-    scales: {
-      x: { grid: { display: false }, ticks: { font: { size: 12, weight: '700' } } },
-      y: { grid: { color: '#f1f5f9' }, ticks: { stepSize: 1 } }
-    }
+} else {
+  /* ── User view ── */
+
+  /* Progress ring */
+  const ring = document.getElementById('progressRing');
+  const ctx2 = ring.getContext('2d');
+  const pct  = DONE_PCT;
+  const col  = pct >= 80 ? COLORS.done : pct >= 50 ? COLORS.prog : pct >= 25 ? COLORS.med : COLORS.blk;
+  const cx = 70, cy = 70, r = 54, lw = 10;
+  const start = -Math.PI / 2;
+  const end   = start + (pct / 100) * Math.PI * 2;
+  ctx2.clearRect(0, 0, 140, 140);
+  ctx2.beginPath(); ctx2.arc(cx, cy, r, 0, Math.PI*2);
+  ctx2.strokeStyle = '#e2e8f0'; ctx2.lineWidth = lw; ctx2.stroke();
+  if (pct > 0) {
+    ctx2.beginPath(); ctx2.arc(cx, cy, r, start, end);
+    ctx2.strokeStyle = col; ctx2.lineWidth = lw; ctx2.lineCap = 'round'; ctx2.stroke();
   }
-});
+  ctx2.font = 'bold 22px Inter, sans-serif'; ctx2.fillStyle = '#0f172a';
+  ctx2.textAlign = 'center'; ctx2.textBaseline = 'middle';
+  ctx2.fillText(pct + '%', cx, cy - 8);
+  ctx2.font = '11px Inter, sans-serif'; ctx2.fillStyle = '#64748b';
+  ctx2.fillText(DONE + '/' + TOTAL + ' done', cx, cy + 14);
+  document.getElementById('ringLabel').textContent =
+    pct >= 80 ? '🎯 Excellent!' : pct >= 50 ? 'Halfway there' : pct > 0 ? 'Keep going' : 'Not started yet';
+
+  /* Status donut */
+  donut('statusChart', SL, SD, [COLORS.done, COLORS.prog, COLORS.ns, COLORS.blk]);
+
+  /* Priority horizontal bar */
+  new Chart(document.getElementById('priorityChart'), {
+    type: 'bar',
+    data: {
+      labels: PL,
+      datasets: [{ data: PD, backgroundColor: [COLORS.hi, COLORS.med, COLORS.low], borderRadius: 6, borderWidth: 0 }]
+    },
+    options: {
+      indexAxis: 'y',
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.x} tasks` } } },
+      scales: {
+        x: { grid: { color: '#f1f5f9' }, ticks: { stepSize: 1, font: { size: 11 } } },
+        y: { grid: { display: false }, ticks: { font: { size: 13, weight: '700' } } }
+      }
+    }
+  });
+}
 </script>
 {% endblock %}

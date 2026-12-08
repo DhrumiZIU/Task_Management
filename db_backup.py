@@ -416,8 +416,17 @@ def last_sync_time() -> str:
     return "N/A (Postgres)"
 
 
+def upgrade_password_hash(username: str, hashed: str):
+    """Replace a plain-text password with its bcrypt/pbkdf2 hash."""
+    init_db()
+    with get_connection() as con:
+        cur = con.cursor()
+        cur.execute("UPDATE users SET password=%s WHERE username=%s", (hashed, username))
+
+
 def seed_users():
-    """Insert default users on startup; skip if already present."""
+    """Insert default users on startup with hashed passwords; skip if already present."""
+    from werkzeug.security import generate_password_hash
     init_db()
     defaults = [
         ("AdityaNaik",     "Aditya@123",  "manager", "Aditya Naik",     ""),
@@ -433,10 +442,12 @@ def seed_users():
         cur = con.cursor()
         for u in old_usernames:
             cur.execute("DELETE FROM users WHERE username=%s", (u,))
-        for row in defaults:
+        for username, plain_pw, role, display_name, team_name in defaults:
+            hashed = generate_password_hash(plain_pw, method="pbkdf2:sha256", salt_length=16)
             cur.execute(
                 "INSERT INTO users (username,password,role,display_name,team_name)"
-                " VALUES (%s,%s,%s,%s,%s) ON CONFLICT (username) DO NOTHING", row)
+                " VALUES (%s,%s,%s,%s,%s) ON CONFLICT (username) DO NOTHING",
+                (username, hashed, role, display_name, team_name))
 
 
 # ── Meeting Upload ────────────────────────────────────────────────────────────

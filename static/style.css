@@ -1,7 +1,7 @@
 /* ── Reset & Base ──────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
-  --bg:        #f1f3f6;
+  --bg:        #f0f2f5;
   --surface:   #ffffff;
   --surface2:  #f8f9fb;
   --border:    #e5e7eb;
@@ -26,8 +26,8 @@
   --nav-active:#ffffff;
   --radius:    8px;
   --radius-sm: 6px;
-  --shadow:    0 1px 2px rgba(0,0,0,.06), 0 1px 3px rgba(0,0,0,.05);
-  --shadow-md: 0 4px 8px -2px rgba(0,0,0,.08), 0 2px 4px -2px rgba(0,0,0,.04);
+  --shadow:    0 1px 3px rgba(0,0,0,.07), 0 2px 4px rgba(0,0,0,.04);
+  --shadow-md: 0 4px 12px -2px rgba(0,0,0,.10), 0 2px 6px -2px rgba(0,0,0,.05);
   font-size: 14px;
 }
 body {
@@ -129,19 +129,19 @@ body {
 .topbar {
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  padding: 0 24px;
-  height: 52px;
+  padding: 0 28px;
+  height: 54px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   position: sticky; top: 0; z-index: 50;
 }
-.topbar-title    { font-size: 15px; font-weight: 700; color: var(--text); }
+.topbar-title    { font-size: 15px; font-weight: 800; color: var(--text); }
 .topbar-subtitle { font-size: 11px; color: var(--text3); margin-top: 1px; }
 .topbar-actions  { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
-.page-body { padding: 20px 24px 40px; }
+.page-body { padding: 22px 28px 48px; }
 
 /* ── Flash messages ──────────────────────────────────────────────────── */
 .flash-wrap { margin-bottom: 16px; }
@@ -162,7 +162,7 @@ body {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 14px 16px;
+  padding: 16px 18px;
   box-shadow: var(--shadow);
 }
 .stat-top  { font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 6px; }
@@ -248,7 +248,7 @@ body {
   font-size: 13px; font-weight: 600;
   border: 1px solid transparent; cursor: pointer;
   text-decoration: none; transition: all .12s; white-space: nowrap;
-  font-family: inherit; line-height: 1;
+  font-family: inherit; line-height: 1; border-radius: 7px;
 }
 .btn-primary   { background: var(--primary); color: #fff; border-color: var(--primary); }
 .btn-primary:hover { background: var(--primary-h); border-color: var(--primary-h); text-decoration: none; }
@@ -274,6 +274,7 @@ body {
   padding: 4px 12px; border-radius: 5px;
   font-size: 12px; font-weight: 600; color: var(--text3);
   text-decoration: none; transition: all .1s;
+  background: none; border: none; cursor: pointer; font-family: inherit;
 }
 .view-tab:hover { color: var(--text); text-decoration: none; }
 .view-tab.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
@@ -320,8 +321,8 @@ body {
 
 /* ── Form page ───────────────────────────────────────────────────────── */
 .form-page { max-width: 600px; }
-.form-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px 24px; box-shadow: var(--shadow); }
-.form-card h3 { font-size: 15px; font-weight: 700; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--border); color: var(--text); }
+.form-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 24px 28px; box-shadow: var(--shadow-md); }
+.form-card h3 { font-size: 15px; font-weight: 800; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid var(--border); color: var(--text); }
 .form-role-note { font-size: 12px; color: var(--text3); background: var(--primary-lt); border: 1px solid #bfdbfe; border-radius: var(--radius-sm); padding: 8px 12px; margin-bottom: 14px; }
 
 /* ── Meeting ─────────────────────────────────────────────────────────── */
@@ -404,6 +405,61 @@ code { background: var(--surface2); border: 1px solid var(--border); padding: 1p
 .meeting-info-banner { background: var(--primary-lt); border: 1px solid #bfdbfe; border-radius: var(--radius); padding: 12px 16px; display: flex; align-items: flex-start; gap: 10px; margin-bottom: 16px; }
 .meeting-info-title { font-size: 13px; font-weight: 700; color: var(--primary); }
 .meeting-info-sub   { font-size: 12px; color: var(--text3); margin-top: 1px; }
+
+/* ── Professional card (pcard) — shared across pages ────────────────── */
+.pcard {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.pcard + .pcard { margin-top: 14px; }
+.pcard-head {
+  display: flex; align-items: center; gap: 10px;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface2);
+}
+.pcard-body { padding: 16px 18px; }
+.pcard-foot { padding: 11px 18px; border-top: 1px solid var(--border); background: var(--surface2); display: flex; gap: 8px; align-items: center; }
+
+/* ── Upload drop zone ────────────────────────────────────────────────── */
+.upload-drop {
+  position: relative; border: 2px dashed var(--border2);
+  border-radius: 10px; padding: 28px 20px; text-align: center;
+  background: var(--surface2); cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.upload-drop:hover, .upload-drop.drag-over {
+  border-color: var(--primary); background: var(--primary-lt);
+}
+.upload-drop-text { font-size: 13px; font-weight: 600; color: var(--text2); margin: 8px 0 3px; }
+.upload-drop-sub  { font-size: 11px; color: var(--text3); }
+
+/* ── Status badge (st-badge) ─────────────────────────────────────────── */
+.st-badge { font-size: 10px; font-weight: 700; padding: 3px 9px; border-radius: 10px; white-space: nowrap; display: inline-block; }
+.st-badge.done       { background: #dcfce7; color: #15803d; }
+.st-badge.failed     { background: #fee2e2; color: #b91c1c; }
+.st-badge.processing { background: #fef9c3; color: #92400e; }
+.st-badge.pending    { background: var(--border); color: var(--text3); }
+
+/* ── Page-level max-width containers ────────────────────────────────── */
+.page-narrow  { max-width: 640px; }
+.page-mid     { max-width: 900px; }
+.page-wide    { max-width: 1100px; }
+
+/* ── Divider row ─────────────────────────────────────────────────────── */
+.divider { height: 1px; background: var(--border); margin: 16px 0; }
+
+/* ── Empty state ─────────────────────────────────────────────────────── */
+.empty-state {
+  padding: 48px 24px; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+.empty-state svg { opacity: .3; }
+.empty-state-title { font-size: 14px; font-weight: 600; color: var(--text3); }
+.empty-state-sub   { font-size: 12px; color: var(--text4); line-height: 1.6; max-width: 320px; }
 
 @media (max-width: 900px) {
   .stat-grid { grid-template-columns: repeat(2, 1fr); }
